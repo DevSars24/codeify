@@ -1,61 +1,85 @@
-import { currentUser } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
+import { getViewer } from "@/lib/auth";
+import { BlogInputSchema } from "@/lib/blogs";
+import { jsonError, parseBody } from "@/lib/api";
+import { enforceRateLimit } from "@/lib/rateLimit";
 
-const ADMIN_EMAIL = "saurabhsingh100605@gmail.com";
+export const dynamic = "force-dynamic";
 
-export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-    try {
-        const { id } = await params;
-        const blog = await prisma.blog.findUnique({
-            where: { id }
-        });
-        if (!blog) return NextResponse.json({ error: "Not found" }, { status: 404 });
-        return NextResponse.json(blog);
-    } catch (error) {
-        return NextResponse.json({ error: "Internal Error" }, { status: 500 });
-    }
+interface RouteParams {
+  params: Promise<{ id: string }>;
 }
 
-export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
-    try {
-        const user = await currentUser();
-        const email = user?.emailAddresses[0]?.emailAddress;
+// Updates may touch any subset of the editable fields, and nothing else:
+// slug, authorEmail and timestamps are never client-writable.
+const BlogUpdateSchema = BlogInputSchema.partial().refine((v) => Object.keys(v).length > 0, {
+  message: "No updatable fields provided",
+});
 
-        if (email !== ADMIN_EMAIL) {
-            return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
-        }
-
-        const { id } = await params;
-        await prisma.blog.delete({
-            where: { id }
-        });
-
-        return NextResponse.json({ success: true });
-    } catch (error) {
-        return NextResponse.json({ error: "Internal Error" }, { status: 500 });
-    }
+function isNotFound(err: unknown): boolean {
+  return (err as { code?: string } | null)?.code === "P2025";
 }
 
-export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
-    try {
-        const user = await currentUser();
-        const email = user?.emailAddresses[0]?.emailAddress;
+function revalidateBlog(id: string): void {
+  revalidatePath("/blogs");
+  revalidatePath(`/blogs/${id}`);
+  revalidatePath("/sitemap.xml");
+}
 
-        if (email !== ADMIN_EMAIL) {
-            return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
-        }
+export async function GET(req: Request, { params }: RouteParams) {
+  const { limited, headers } = enforceRateLimit(req, "read");
+  if (limited) return limited;
 
-        const body = await req.json();
-        const { id } = await params;
+  try {
+    const { id } = await params;
+    const blog = await prisma.blog.findUnique({ where: { id } });
+    if (!blog) return jsonError("Not found", 404);
+    return NextResponse.json(blog, { headers });
+  } catch (err) {
+    console.error("[Blog GET Error]", err);
+    return jsonError("Internal Error", 500);
+  }
+}
 
-        const updatedBlog = await prisma.blog.update({
-            where: { id },
-            data: body
-        });
+export async function PUT(req: Request, { params }: RouteParams) {
+  try {
+    const { user, isAdmin } = await getViewer();
+    if (!isAdmin) return jsonError("Unauthorized", 403);
 
-        return NextResponse.json(updatedBlog);
-    } catch (error) {
-        return NextResponse.json({ error: "Internal Error" }, { status: 500 });
-    }
+    const { limited, headers } = enforceRateLimit(req, "write", user?.id);
+    if (limited) return limited;
+
+    const { data, error } = await parseBody(req, BlogUpdateSchema);
+    if (error) return error;
+
+    const { id } = await params;
+    const blog = await prisma.blog.update({ where: { id }, data });
+    revalidateBlog(id);
+    return NextResponse.json(blog, { headers });
+  } catch (err) {
+    if (isNotFound(err)) return jsonError("Not found", 404);
+    console.error("[Blog PUT Error]", err);
+    return jsonError("Internal Error", 500);
+  }
+}
+
+export async function DELETE(req: Request, { params }: RouteParams) {
+  try {
+    const { user, isAdmin } = await getViewer();
+    if (!isAdmin) return jsonError("Unauthorized", 403);
+
+    const { limited, headers } = enforceRateLimit(req, "write", user?.id);
+    if (limited) return limited;
+
+    const { id } = await params;
+    await prisma.blog.delete({ where: { id } });
+    revalidateBlog(id);
+    return NextResponse.json({ success: true }, { headers });
+  } catch (err) {
+    if (isNotFound(err)) return jsonError("Not found", 404);
+    console.error("[Blog DELETE Error]", err);
+    return jsonError("Internal Error", 500);
+  }
 }

@@ -3,17 +3,9 @@
 import { Trophy, Medal, Crown, Zap, Users } from "lucide-react";
 import Image from "next/image";
 import AnimatedCounter from "@/components/AnimatedCounter";
+import type { LeaderboardEntry } from "@/lib/leaderboard";
 
-export interface LeaderboardEntry {
-  rank: number;
-  userId: string;
-  userName: string;
-  userImage: string | null;
-  xp: number;
-  contestCount: number;
-  tier: string;
-  tierColor: string;
-}
+export type { LeaderboardEntry };
 
 const tierIcons: Record<string, typeof Zap> = {
   Grandmaster: Crown, Master: Crown, Expert: Trophy,

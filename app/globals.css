@@ -358,3 +358,243 @@ pre, code, textarea {
   -moz-osx-font-smoothing: grayscale;
 }
 
+
+/* ─── Utilities shared by dashboard and blog pages ───────────────── */
+
+.text-frost {
+  color: var(--foreground);
+}
+
+.surface-enter {
+  animation: surface-enter 700ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+@keyframes surface-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+/* ─── Mobile ergonomics ──────────────────────────────────────────── */
+
+html {
+  /* Stop iOS inflating text in landscape. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* In-page anchors (#features, #latest) land below the fixed navbar. */
+  scroll-padding-top: 5.5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Media never forces horizontal scrolling. */
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+/* Horizontally scrollable rows (tab strips, action bars) without a visible bar. */
+.no-scrollbar {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  /* iOS Safari zooms the page when a focused field is under 16px. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea:not(.inputarea) {
+    font-size: 16px;
+  }
+}
+
+/* Hover lift is meaningless on touch and leaves cards stuck "raised". */
+@media (hover: none) {
+  .glass-card:hover,
+  .surface-card:hover,
+  .btn-primary:hover,
+  .btn-cyber:hover {
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ─── Long-form typography ───────────────────────────────────────────
+   Hand-rolled because @tailwindcss/typography is not installed, so the
+   `prose-*` utilities compile to nothing. `.prose` covers AI output in the
+   playground; `.prose-journal` adds the editorial scale for blog articles. */
+
+.prose,
+.prose-journal {
+  overflow-wrap: anywhere;
+}
+
+.prose :where(p, ul, ol, blockquote, pre, table),
+.prose-journal :where(p, ul, ol, blockquote, pre, table) {
+  margin-block: 1em;
+}
+
+.prose :where(h1, h2, h3, h4),
+.prose-journal :where(h1, h2, h3, h4) {
+  color: var(--foreground);
+  font-weight: 600;
+  line-height: 1.25;
+  margin-block: 1.6em 0.6em;
+}
+
+.prose :where(h1) { font-size: 1.4em; }
+.prose :where(h2) { font-size: 1.25em; }
+.prose :where(h3) { font-size: 1.1em; }
+
+.prose :where(ul),
+.prose-journal :where(ul) {
+  list-style: disc;
+  padding-left: 1.4em;
+}
+
+.prose :where(ol),
+.prose-journal :where(ol) {
+  list-style: decimal;
+  padding-left: 1.4em;
+}
+
+.prose :where(li),
+.prose-journal :where(li) {
+  margin-block: 0.35em;
+}
+
+.prose :where(a),
+.prose-journal :where(a) {
+  color: var(--primary);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--primary) 35%, transparent);
+  text-underline-offset: 3px;
+}
+
+.prose :where(a):hover,
+.prose-journal :where(a):hover {
+  color: #ffffff;
+}
+
+.prose :where(strong),
+.prose-journal :where(strong) {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.prose :where(blockquote),
+.prose-journal :where(blockquote) {
+  border-left: 2px solid color-mix(in srgb, var(--primary) 50%, transparent);
+  padding-left: 1em;
+  font-style: italic;
+}
+
+.prose :where(hr),
+.prose-journal :where(hr) {
+  border-color: rgba(255, 255, 255, 0.1);
+  margin-block: 2em;
+}
+
+.prose :where(table),
+.prose-journal :where(table) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.9em;
+}
+
+.prose :where(th, td),
+.prose-journal :where(th, td) {
+  border: 1px solid var(--glass-border);
+  padding: 0.5em 0.75em;
+  text-align: left;
+}
+
+.prose :where(img),
+.prose-journal :where(img) {
+  height: auto;
+  border-radius: 0.75rem;
+}
+
+.prose > :first-child,
+.prose-journal > :first-child {
+  margin-top: 0;
+}
+
+.prose > :last-child,
+.prose-journal > :last-child {
+  margin-bottom: 0;
+}
+
+.prose-journal {
+  color: #c4c3ba;
+  font-size: 1rem;
+  line-height: 1.85;
+}
+
+.prose-journal :where(h1, h2, h3, h4) {
+  font-family: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  color: #f0eee7;
+}
+
+.prose-journal :where(h1) { font-size: 1.6rem; }
+.prose-journal :where(h2) { font-size: 1.35rem; }
+.prose-journal :where(h3) { font-size: 1.15rem; }
+
+/* Inline code only: fenced blocks are rendered by the syntax highlighter. */
+.prose-journal :where(:not(pre) > code) {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0.375rem;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 0.1em 0.4em;
+  font-size: 0.88em;
+  color: #d4d8c8;
+}
+
+/* Code blocks scroll sideways inside themselves rather than widening the page. */
+.prose-journal :where(pre),
+.prose-journal > div:has(> code) {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 1rem;
+  font-size: 0.85rem;
+}
+
+@media (min-width: 640px) {
+  .prose-journal {
+    font-size: 1.0625rem;
+    line-height: 1.9;
+  }
+
+  .prose-journal :where(h1) { font-size: 1.9rem; }
+  .prose-journal :where(h2) { font-size: 1.55rem; }
+  .prose-journal :where(h3) { font-size: 1.25rem; }
+}

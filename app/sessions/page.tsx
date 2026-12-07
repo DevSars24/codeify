@@ -5,7 +5,7 @@ import Navbar from "@/components/Navbar";
 import { Radio, Calendar, Clock, Users, ArrowRight, Plus, Settings, Video, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-const ADMIN_EMAIL = "saurabhsingh100605@gmail.com";
+import { ADMIN_EMAIL } from "@/lib/config";
 
 // Fallback sessions if remote database is paused or unreachable
 const FALLBACK_SESSIONS = [

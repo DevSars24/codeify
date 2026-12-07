@@ -26,6 +26,8 @@ Thumbs.db
 
 /app/generated/prisma
 dev.db
-*.tsbuildinfo
 # clerk configuration (can include secrets)
 /.clerk/
+
+# typescript
+*.tsbuildinfo

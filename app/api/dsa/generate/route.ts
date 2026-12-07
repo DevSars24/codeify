@@ -1,34 +1,51 @@
-import { QUESTION_BANK } from "@/lib/questionBank";
+import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
+import { z } from "zod";
+import { QUESTION_BANK, type Question } from "@/lib/questionBank";
+import { clampInt, parseBody, sample } from "@/lib/api";
+import { enforceRateLimit } from "@/lib/rateLimit";
+
+// The UI labels the easiest tier "Basic"; the bank calls it "Easy".
+const DIFFICULTY_MAP: Record<string, Question["difficulty"]> = {
+  Basic: "Easy",
+  Easy: "Easy",
+  Medium: "Medium",
+  Hard: "Hard",
+};
+
+const GenerateSchema = z.object({
+  topic: z.string().min(1).max(60),
+  difficulty: z.string().max(20).nullish(),
+  // Arrives straight from the query string, so accept anything and clamp.
+  count: z.unknown(),
+});
 
 export async function POST(req: Request) {
   try {
-    const { topic, difficulty, count = 1 } = await req.json();
+    const { userId } = await auth();
+    const { limited, headers } = enforceRateLimit(req, "read", userId);
+    if (limited) return limited;
 
-    // 1. Normalize Difficulty (UI sends 'Basic', Bank uses 'Easy')
-    const diffMap: Record<string, any> = { "Basic": "Easy", "Medium": "Medium", "Hard": "Hard" };
-    const targetDiff = diffMap[difficulty] || "Easy";
+    const { data, error } = await parseBody(req, GenerateSchema);
+    if (error) return error;
 
-    // 2. Try Static Bank First
-    if (QUESTION_BANK[topic]) {
-      const filtered = QUESTION_BANK[topic].filter(q => q.difficulty === targetDiff);
-      const sourceList = filtered.length > 0 ? filtered : QUESTION_BANK[topic];
-
-      const selected = [...sourceList]
-        .sort(() => 0.5 - Math.random())
-        .slice(0, count);
-
-      return NextResponse.json({ success: true, questions: selected, source: "static" });
+    // Own-property check so "constructor"/"__proto__" can't resolve to
+    // something inherited from Object.prototype.
+    const bank = Object.hasOwn(QUESTION_BANK, data.topic) ? QUESTION_BANK[data.topic] : undefined;
+    if (!bank?.length) {
+      return NextResponse.json(
+        { success: false, message: `No questions found for topic: ${data.topic}` },
+        { status: 404, headers }
+      );
     }
 
-    // 3. Return Error if Static Bank Empty (No AI Fallback)
-    return NextResponse.json(
-      { success: false, message: `No questions found for topic: ${topic}` },
-      { status: 404 }
-    );
+    const targetDifficulty = DIFFICULTY_MAP[data.difficulty ?? "Basic"] ?? "Easy";
+    const matching = bank.filter((q) => q.difficulty === targetDifficulty);
+    const questions = sample(matching.length > 0 ? matching : bank, clampInt(data.count, 1, 10, 1));
 
-  } catch (error) {
-    console.error("API Error:", error);
+    return NextResponse.json({ success: true, questions, source: "static" }, { headers });
+  } catch (err) {
+    console.error("[DSA Generate API Error]", err);
     return NextResponse.json({ success: false, message: "Failed to fetch questions" }, { status: 500 });
   }
 }

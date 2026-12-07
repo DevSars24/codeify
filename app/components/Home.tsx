@@ -297,6 +297,8 @@ const MarkdownRenderer = ({ children }: { children: string }) => (
               border: "1px solid rgba(255, 255, 255, 0.08)",
               background: "rgba(0, 0, 0, 0.5)",
               fontSize: "13px",
+              overflowX: "auto",
+              maxWidth: "100%",
             }}
           >
             {String(children).replace(/\n$/, "")}
@@ -368,7 +370,10 @@ export default function Home() {
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.error || "AI Service unavailable");
+        throw new Error(
+          errorData.error ||
+            (res.status === 429 ? "Too many requests. Please wait a moment and try again." : "AI Service unavailable")
+        );
       }
 
       if (!res.body) throw new Error("Response body missing");
@@ -415,8 +420,8 @@ export default function Home() {
 
       {/* TOP CONTROLS & COMMANDS */}
       <div className="shrink-0 p-3 sm:p-4 border-b border-white/[0.06] bg-black flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-56 sm:w-64">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="min-w-0 flex-1 md:w-64 md:flex-none">
             <Select
               value={language}
               onChange={handleLanguageChange}
@@ -431,7 +436,8 @@ export default function Home() {
               setCode(starter);
             }}
             title="Reset code template"
-            className="p-2 rounded-lg border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.05] text-muted-foreground hover:text-white transition-all text-xs flex items-center gap-1"
+            aria-label="Reset code template"
+            className="h-[38px] shrink-0 px-2.5 rounded-lg border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.05] text-muted-foreground hover:text-white transition-all text-xs flex items-center gap-1"
           >
             <RefreshCw size={13} />
             <span className="hidden sm:inline">Reset</span>
@@ -439,7 +445,7 @@ export default function Home() {
         </div>
 
         {/* AI ACTIONS */}
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="no-scrollbar -mx-3 flex items-center gap-1.5 overflow-x-auto px-3 sm:mx-0 sm:px-0 md:flex-wrap md:overflow-visible">
           {[
             { id: "review", label: "Review Code", icon: <CheckCircle2 size={13} /> },
             { id: "explain", label: "Explain Logic", icon: <Code2 size={13} /> },
@@ -451,7 +457,7 @@ export default function Home() {
               key={item.id}
               onClick={() => runAICommand(item.id)}
               disabled={loading}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap min-h-9 md:min-h-0 px-3 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer ${
                 activeCmd === item.id
                   ? "border-violet-500 bg-violet-500/20 text-violet-200 shadow-[0_0_12px_rgba(139,92,246,0.2)]"
                   : "border-white/[0.07] bg-white/[0.02] hover:bg-white/[0.06] hover:border-white/[0.15] text-foreground"
@@ -478,7 +484,7 @@ export default function Home() {
                 <span className="w-2 h-2 rounded-full bg-violet-400"></span>
                 {language.label} Editor
               </span>
-              <span className="text-[11px] opacity-70">11 Languages Active</span>
+              <span className="hidden text-[11px] opacity-70 sm:inline">11 Languages Active</span>
             </div>
 
             <div className="flex-1 min-h-0">
@@ -509,8 +515,8 @@ export default function Home() {
           }`}
         >
           <div className="px-4 py-2.5 border-b border-white/[0.06] bg-white/[0.02] flex items-center justify-between font-mono text-xs text-muted-foreground">
-            <div className="flex items-center gap-2">
-              <Sparkles size={13} className="text-violet-400" />
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <Sparkles size={13} className="shrink-0 text-violet-400" />
               <span className="font-semibold text-foreground">AI Output Stream</span>
               {providerInfo && (
                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-violet-500/10 border border-violet-500/20 text-violet-300">
@@ -519,21 +525,21 @@ export default function Home() {
               )}
             </div>
             {loading && (
-              <span className="text-[11px] text-violet-400 flex items-center gap-1.5 animate-pulse">
+              <span className="shrink-0 text-[11px] text-violet-400 flex items-center gap-1.5 animate-pulse">
                 <span className="w-1.5 h-1.5 rounded-full bg-violet-400"></span>
                 Generating response...
               </span>
             )}
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4" aria-live="polite">
             {loading && !response ? (
               <div className="h-full min-h-[250px] flex flex-col items-center justify-center gap-3 text-muted-foreground text-xs font-mono">
                 <RingLoader color="rgba(168, 85, 247, 0.8)" size={48} />
                 <p>Routing through multi-key Groq pool with Gemini fallback...</p>
               </div>
             ) : response ? (
-              <div className="prose prose-invert max-w-none text-sm text-foreground leading-relaxed">
+              <div className="prose max-w-none break-words text-sm text-foreground leading-relaxed">
                 <MarkdownRenderer>{response}</MarkdownRenderer>
               </div>
             ) : (

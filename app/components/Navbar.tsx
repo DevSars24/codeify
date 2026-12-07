@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Menu, X, Command, LogOut, Sparkles } from "lucide-react";
-import { useState, useEffect } from "react";
+import { Menu, X, Command, LogOut } from "lucide-react";
+import { useCallback, useState, useEffect, useRef } from "react";
 import { SignedIn, SignedOut, SignOutButton, UserButton, useUser } from "@clerk/nextjs";
+import { usePathname } from "next/navigation";
 
 const PUBLIC_LINKS = [
   { label: "Features", href: "/#features" },
@@ -25,22 +25,67 @@ const PROTECTED_LINKS = [
   { label: "Mission Logs", href: "/history" },
 ];
 
+const MOBILE_MENU_ID = "mobile-nav-menu";
+
 export default function Navbar() {
   const { isSignedIn } = useUser();
-  const [isOpen, setIsOpen] = useState(false);
+  const pathname = usePathname();
+  // Remember which route the menu was opened on. Navigating changes
+  // `pathname`, so the menu closes itself (back/forward included) without
+  // needing an effect to reset state.
+  const [openOnPath, setOpenOnPath] = useState<string | null>(null);
+  const isOpen = openOnPath === pathname;
+  const setIsOpen = useCallback(
+    (next: boolean | ((open: boolean) => boolean)) =>
+      setOpenOnPath((current) => {
+        const open = current === pathname;
+        return (typeof next === "function" ? next(open) : next) ? pathname : null;
+      }),
+    [pathname]
+  );
   const [scrolled, setScrolled] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 15);
+    // Only touch state when the threshold is crossed, not on every scroll event.
+    const onScroll = () => {
+      const next = window.scrollY > 15;
+      setScrolled((prev) => (prev === next ? prev : next));
+    };
+    onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsOpen(false);
+        toggleRef.current?.focus();
+      }
+    };
+    // Past the mobile breakpoint the menu is hidden by CSS; keep state in
+    // step so it does not reappear when the window is narrowed again.
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const onBreakpoint = (e: MediaQueryListEvent) => {
+      if (e.matches) setIsOpen(false);
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    desktop.addEventListener("change", onBreakpoint);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      desktop.removeEventListener("change", onBreakpoint);
+    };
+  }, [isOpen, setIsOpen]);
+
   return (
-    <header className="fixed inset-x-0 top-0 z-50 py-3 px-4 sm:px-6 transition-all">
+    <header className="fixed inset-x-0 top-0 z-50 pb-3 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 transition-all">
       <div className="mx-auto max-w-6xl">
         <div
-          className={`flex items-center justify-between h-13 px-4 sm:px-5 rounded-2xl border transition-all duration-300 ${
+          className={`flex items-center justify-between gap-2 h-13 px-3 sm:px-5 rounded-2xl border transition-all duration-300 ${
             scrolled
               ? "border-white/[0.14] bg-black/75 shadow-2xl shadow-black/90"
               : "border-white/[0.09] bg-black/55 shadow-xl shadow-black/60"
@@ -52,7 +97,7 @@ export default function Navbar() {
           }}
         >
           {/* Brand Logo */}
-          <Link href="/" className="flex items-center gap-2.5 group">
+          <Link href="/" aria-label="CodeSaarthi home" className="flex shrink-0 items-center gap-2.5 group">
             <div className="w-7 h-7 rounded-lg border border-white/[0.1] bg-white/[0.04] backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:border-white/[0.2]">
               <Command size={14} className="text-[#EDEAE3]" />
             </div>
@@ -66,14 +111,16 @@ export default function Navbar() {
             </div>
           </Link>
 
-          {/* Desktop Navigation Links (Clean sans, secondary color #7C786F) */}
-          <nav className="hidden md:flex items-center gap-1">
+          {/* Desktop Navigation Links (Clean sans, secondary color #7C786F).
+              Six or seven links plus the actions only fit from `lg` up, so
+              tablets get the menu button instead of an overflowing row. */}
+          <nav aria-label="Primary" className="hidden lg:flex min-w-0 items-center gap-0.5 xl:gap-1">
             {!isSignedIn ? (
               PUBLIC_LINKS.map(({ label, href }) => (
                 <Link
                   key={label}
                   href={href}
-                  className="px-3 py-1.5 text-xs font-normal text-[#7C786F] hover:text-[#EDEAE3] rounded-lg hover:bg-white/[0.04] transition-colors"
+                  className="whitespace-nowrap px-2.5 xl:px-3 py-1.5 text-xs font-normal text-[#7C786F] hover:text-[#EDEAE3] rounded-lg hover:bg-white/[0.04] transition-colors"
                 >
                   {label}
                 </Link>
@@ -83,7 +130,7 @@ export default function Navbar() {
                 <Link
                   key={label}
                   href={href}
-                  className="px-3 py-1.5 text-xs font-normal text-[#7C786F] hover:text-[#EDEAE3] rounded-lg hover:bg-white/[0.04] transition-colors"
+                  className="whitespace-nowrap px-2.5 xl:px-3 py-1.5 text-xs font-normal text-[#7C786F] hover:text-[#EDEAE3] rounded-lg hover:bg-white/[0.04] transition-colors"
                 >
                   {label}
                 </Link>
@@ -92,8 +139,8 @@ export default function Navbar() {
           </nav>
 
           {/* Right Action Buttons */}
-          <div className="hidden md:flex items-center gap-2.5">
-            <span className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] text-[#7C786F] bg-white/[0.03] border border-white/[0.08]">
+          <div className="hidden lg:flex shrink-0 items-center gap-2.5">
+            <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] text-[#7C786F] bg-white/[0.03] border border-white/[0.08]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#E8A33D]" />
               Beta Free
             </span>
@@ -134,11 +181,15 @@ export default function Navbar() {
           </div>
 
           {/* Mobile Menu Button */}
-          <div className="flex md:hidden items-center gap-2">
+          <div className="flex lg:hidden items-center gap-2">
             <button
-              className="p-2 rounded-lg border border-white/[0.1] bg-white/[0.04] text-[#7C786F] hover:text-[#EDEAE3] backdrop-blur-md transition-colors"
+              ref={toggleRef}
+              type="button"
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-[#7C786F] hover:text-[#EDEAE3] backdrop-blur-md transition-colors"
               onClick={() => setIsOpen((v) => !v)}
-              aria-label="Toggle menu"
+              aria-label={isOpen ? "Close menu" : "Open menu"}
+              aria-expanded={isOpen}
+              aria-controls={MOBILE_MENU_ID}
             >
               {isOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
@@ -148,7 +199,8 @@ export default function Navbar() {
         {/* Mobile Dropdown Menu (Touch friendly & responsive) */}
         {isOpen && (
           <div
-            className="md:hidden mt-2 rounded-2xl border border-white/[0.1] bg-black/95 backdrop-blur-2xl p-4 flex flex-col gap-2 shadow-2xl shadow-black/80"
+            id={MOBILE_MENU_ID}
+            className="lg:hidden mt-2 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-2xl border border-white/[0.1] bg-black/95 backdrop-blur-2xl p-3 flex flex-col gap-1 shadow-2xl shadow-black/80"
           >
             {!isSignedIn
               ? PUBLIC_LINKS.map(({ label, href }) => (
@@ -156,7 +208,7 @@ export default function Navbar() {
                     key={label}
                     href={href}
                     onClick={() => setIsOpen(false)}
-                    className="py-2 px-3 text-sm text-[#7C786F] hover:text-[#EDEAE3] rounded-lg hover:bg-white/[0.04] transition-colors"
+                    className="flex min-h-11 items-center px-3 text-sm text-[#7C786F] hover:text-[#EDEAE3] rounded-lg hover:bg-white/[0.04] transition-colors"
                   >
                     {label}
                   </Link>
@@ -169,7 +221,7 @@ export default function Navbar() {
                   key={label}
                   href={href}
                   onClick={() => setIsOpen(false)}
-                  className="py-2 px-3 text-sm text-[#7C786F] hover:text-[#EDEAE3] rounded-lg hover:bg-white/[0.04] transition-colors"
+                  className="flex min-h-11 items-center px-3 text-sm text-[#7C786F] hover:text-[#EDEAE3] rounded-lg hover:bg-white/[0.04] transition-colors"
                 >
                   {label}
                 </Link>
@@ -181,14 +233,14 @@ export default function Navbar() {
                 <Link
                   href="/sign-in"
                   onClick={() => setIsOpen(false)}
-                  className="text-xs text-[#7C786F] hover:text-[#EDEAE3]"
+                  className="flex min-h-11 items-center px-3 text-sm text-[#7C786F] hover:text-[#EDEAE3]"
                 >
                   Sign in
                 </Link>
                 <Link
                   href="/sign-up"
                   onClick={() => setIsOpen(false)}
-                  className="btn-primary h-8 px-4 text-xs font-semibold inline-flex items-center"
+                  className="btn-primary h-10 px-5 text-sm font-semibold inline-flex items-center"
                 >
                   Get started
                 </Link>
@@ -196,7 +248,7 @@ export default function Navbar() {
 
               <SignedIn>
                 <SignOutButton>
-                  <button className="text-xs text-[#7C786F] hover:text-[#EDEAE3] flex items-center gap-1.5">
+                  <button type="button" className="min-h-11 px-3 text-sm text-[#7C786F] hover:text-[#EDEAE3] flex items-center gap-1.5">
                     <LogOut size={13} />
                     <span>Sign out</span>
                   </button>

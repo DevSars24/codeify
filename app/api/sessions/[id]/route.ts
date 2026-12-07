@@ -1,73 +1,87 @@
 import { NextResponse } from "next/server";
-import { currentUser } from "@clerk/nextjs/server";
+import { z } from "zod";
 import prisma from "@/lib/prisma";
+import { getViewer } from "@/lib/auth";
+import { jsonError, parseBody } from "@/lib/api";
+import { enforceRateLimit } from "@/lib/rateLimit";
 
-const ADMIN_EMAIL = "saurabhsingh100605@gmail.com";
+export const dynamic = "force-dynamic";
 
 interface RouteParams {
-    params: Promise<{ id: string }>;
+  params: Promise<{ id: string }>;
+}
+
+// Explicit allow-list: never pass a raw request body to Prisma, or a caller
+// could overwrite columns like roomName or hostEmail.
+const UpdateSessionSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200),
+    description: z.string().max(2000),
+    scheduledAt: z.coerce.date(),
+    duration: z.coerce.number().int().min(1).max(600),
+    maxParticipants: z.coerce.number().int().min(1).max(1000),
+    status: z.enum(["scheduled", "live", "ended"]),
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: "No updatable fields provided" });
+
+function isNotFound(err: unknown): boolean {
+  return (err as { code?: string } | null)?.code === "P2025";
 }
 
 // GET single session
 export async function GET(request: Request, { params }: RouteParams) {
-    try {
-        const { id } = await params;
+  const { limited, headers } = enforceRateLimit(request, "read");
+  if (limited) return limited;
 
-        const session = await prisma.liveSession.findUnique({
-            where: { id }
-        });
-
-        if (!session) {
-            return NextResponse.json({ error: "Session not found" }, { status: 404 });
-        }
-
-        return NextResponse.json(session);
-    } catch (error) {
-        console.error("Error fetching session:", error);
-        return NextResponse.json({ error: "Failed to fetch session" }, { status: 500 });
-    }
+  try {
+    const { id } = await params;
+    const session = await prisma.liveSession.findUnique({ where: { id } });
+    if (!session) return jsonError("Session not found", 404);
+    return NextResponse.json(session, { headers });
+  } catch (err) {
+    console.error("[Session GET Error]", err);
+    return jsonError("Failed to fetch session", 500);
+  }
 }
 
 // PUT - Update session (admin only)
 export async function PUT(request: Request, { params }: RouteParams) {
-    try {
-        const user = await currentUser();
-        if (!user || user.emailAddresses[0]?.emailAddress !== ADMIN_EMAIL) {
-            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-        }
+  try {
+    const { user, isAdmin } = await getViewer();
+    if (!isAdmin) return jsonError("Unauthorized", 401);
 
-        const { id } = await params;
-        const body = await request.json();
+    const { limited, headers } = enforceRateLimit(request, "write", user?.id);
+    if (limited) return limited;
 
-        const session = await prisma.liveSession.update({
-            where: { id },
-            data: body
-        });
+    const { data, error } = await parseBody(request, UpdateSessionSchema);
+    if (error) return error;
 
-        return NextResponse.json(session);
-    } catch (error) {
-        console.error("Error updating session:", error);
-        return NextResponse.json({ error: "Failed to update session" }, { status: 500 });
-    }
+    const { id } = await params;
+    const session = await prisma.liveSession.update({ where: { id }, data });
+    return NextResponse.json(session, { headers });
+  } catch (err) {
+    if (isNotFound(err)) return jsonError("Session not found", 404);
+    console.error("[Session PUT Error]", err);
+    return jsonError("Failed to update session", 500);
+  }
 }
 
 // DELETE - Delete session (admin only)
 export async function DELETE(request: Request, { params }: RouteParams) {
-    try {
-        const user = await currentUser();
-        if (!user || user.emailAddresses[0]?.emailAddress !== ADMIN_EMAIL) {
-            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-        }
+  try {
+    const { user, isAdmin } = await getViewer();
+    if (!isAdmin) return jsonError("Unauthorized", 401);
 
-        const { id } = await params;
+    const { limited, headers } = enforceRateLimit(request, "write", user?.id);
+    if (limited) return limited;
 
-        await prisma.liveSession.delete({
-            where: { id }
-        });
-
-        return NextResponse.json({ success: true });
-    } catch (error) {
-        console.error("Error deleting session:", error);
-        return NextResponse.json({ error: "Failed to delete session" }, { status: 500 });
-    }
+    const { id } = await params;
+    await prisma.liveSession.delete({ where: { id } });
+    return NextResponse.json({ success: true }, { headers });
+  } catch (err) {
+    if (isNotFound(err)) return jsonError("Session not found", 404);
+    console.error("[Session DELETE Error]", err);
+    return jsonError("Failed to delete session", 500);
+  }
 }

@@ -8,7 +8,7 @@ import Navbar from "@/components/Navbar";
 import SessionStatusButton from "@/components/SessionStatusButton";
 import DeleteSessionButton from "@/components/DeleteSessionButton";
 
-const ADMIN_EMAIL = "saurabhsingh100605@gmail.com";
+import { ADMIN_EMAIL } from "@/lib/config";
 
 export default async function AdminSessionsPage() {
     const user = await currentUser();

@@ -2,42 +2,28 @@ import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { AssessRequestSchema } from "@/lib/ai/types";
 import { assessCodeWithAI } from "@/lib/ai/service";
+import { errorMessage, errorStatus, jsonError, parseBody } from "@/lib/api";
+import { enforceRateLimit } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
+
+const DISCLAIMER = "AI-estimated assessment — code was not executed on a sandbox runner.";
 
 export async function POST(req: Request) {
   try {
     const { userId } = await auth();
-    const rawBody = await req.json();
+    const { limited, headers } = enforceRateLimit(req, "ai", userId);
+    if (limited) return limited;
 
-    const validation = AssessRequestSchema.safeParse(rawBody);
-    if (!validation.success) {
-      return NextResponse.json(
-        { error: "Validation Error", details: validation.error.flatten().fieldErrors },
-        { status: 400 }
-      );
-    }
+    const { data, error } = await parseBody(req, AssessRequestSchema);
+    if (error) return error;
 
-    const { code, language, problemId, problemTitle, problemDescription } = validation.data;
-
-    const result = await assessCodeWithAI({
-      userId: userId || "anonymous",
-      code,
-      language,
-      problemId,
-      problemTitle,
-      problemDescription,
-    });
-
-    return NextResponse.json(result);
-  } catch (err: any) {
+    const result = await assessCodeWithAI({ userId: userId || "anonymous", ...data });
+    return NextResponse.json(result, { headers });
+  } catch (err) {
     console.error("[DSA Assess API Error]", err);
-    return NextResponse.json(
-      {
-        error: err.message || "Failed to assess code with AI.",
-        disclaimer: "AI-estimated assessment — code was not executed on a sandbox runner.",
-      },
-      { status: err.status || 500 }
-    );
+    return jsonError(errorMessage(err, "Failed to assess code with AI."), errorStatus(err), {
+      disclaimer: DISCLAIMER,
+    });
   }
 }
