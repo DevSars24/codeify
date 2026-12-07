@@ -2,40 +2,24 @@ import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { MentorExplanationRequestSchema } from "@/lib/ai/types";
 import { explainWithMentorAI } from "@/lib/ai/service";
+import { errorMessage, errorStatus, jsonError, parseBody } from "@/lib/api";
+import { enforceRateLimit } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   try {
     const { userId } = await auth();
-    const rawBody = await req.json();
+    const { limited, headers } = enforceRateLimit(req, "ai", userId);
+    if (limited) return limited;
 
-    const validation = MentorExplanationRequestSchema.safeParse(rawBody);
-    if (!validation.success) {
-      return NextResponse.json(
-        { error: "Validation Error", details: validation.error.flatten().fieldErrors },
-        { status: 400 }
-      );
-    }
+    const { data, error } = await parseBody(req, MentorExplanationRequestSchema);
+    if (error) return error;
 
-    const { code, language, problemTitle, problemDescription, assessmentSummary, likelyEdgeCases } = validation.data;
-
-    const result = await explainWithMentorAI({
-      userId: userId || "anonymous",
-      code,
-      language,
-      problemTitle,
-      problemDescription,
-      assessmentSummary,
-      likelyEdgeCases,
-    });
-
-    return NextResponse.json(result);
-  } catch (err: any) {
+    const result = await explainWithMentorAI({ userId: userId || "anonymous", ...data });
+    return NextResponse.json(result, { headers });
+  } catch (err) {
     console.error("[DSA Mentor Explanation Error]", err);
-    return NextResponse.json(
-      { error: err.message || "Failed to generate mentor explanation." },
-      { status: err.status || 500 }
-    );
+    return jsonError(errorMessage(err, "Failed to generate mentor explanation."), errorStatus(err));
   }
 }

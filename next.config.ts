@@ -1,23 +1,52 @@
-/** @type {import('next').NextConfig} */
-const nextConfig = {
-  // 1. Prisma must be marked as an external package to prevent bundling errors
-  serverExternalPackages: ['@prisma/client'],
+import type { NextConfig } from "next";
+
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // Camera and mic stay enabled for same-origin use: live sessions need them.
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" },
+];
+
+const nextConfig: NextConfig = {
+  // Prisma must stay external so its native engine is not bundled.
+  serverExternalPackages: ["@prisma/client"],
+  poweredByHeader: false,
+  reactStrictMode: true,
 
   images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: '**',
-      },
-    ],
+    // Serve AVIF where supported, then WebP: large savings on hero artwork.
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 60 * 60 * 24 * 30,
+    // Blog covers can be hosted anywhere, so remote hosts stay open.
+    remotePatterns: [{ protocol: "https", hostname: "**" }],
   },
 
-  // 2. Optimized for Next.js 16 Performance
-  experimental: {},
+  experimental: {
+    // Tree-shake barrel imports from heavy libraries.
+    optimizePackageImports: ["lucide-react", "framer-motion", "recharts", "date-fns", "react-syntax-highlighter"],
+  },
 
-  // 3. Ensuring Prisma binaries are available in the Vercel Runtime
+  // Ensure Prisma binaries are available in the Vercel runtime.
   outputFileTracingIncludes: {
-    '/**': ['./node_modules/.prisma/client/*.node'],
+    "/**": ["./node_modules/.prisma/client/*.node"],
+  },
+
+  async headers() {
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      {
+        // Static artwork is safe to cache for a long time. A week (plus SWR)
+        // rather than "immutable", since these filenames are not hashed.
+        source: "/assets/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }],
+      },
+      {
+        // API responses are data, not pages: keep them out of search indexes.
+        source: "/api/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+      },
+    ];
   },
 };
 

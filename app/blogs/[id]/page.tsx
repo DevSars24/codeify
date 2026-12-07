@@ -1,5 +1,4 @@
-import { currentUser } from "@clerk/nextjs/server";
-import prisma from "@/lib/prisma";
+import type { Metadata } from "next";
 import Navbar from "@/components/Navbar";
 import Image from "next/image";
 import { ArrowLeft, ArrowUpRight, Calendar, Database, Edit, Layers, PenLine, Sparkles } from "lucide-react";
@@ -7,44 +6,98 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import DeleteBlogButton from "@/components/DeleteBlogButton";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
-import { FALLBACK_BLOGS } from "@/lib/blogs";
-
-const ADMIN_EMAIL = "saurabhsingh100605@gmail.com";
-const CONTRIBUTION_LINK = "mailto:saurabhsingh100605@gmail.com?subject=Story%20pitch%20%E2%80%94%20The%20AI%20Engineer%27s%20Journal";
+import JsonLd from "@/components/JsonLd";
+import { getViewer } from "@/lib/auth";
+import { excerpt, getBlog } from "@/lib/blogs";
+import { CONTRIBUTION_LINK } from "@/lib/config";
+import { absoluteUrl, siteConfig } from "@/lib/site";
 
 interface PageProps {
   params: Promise<{ id: string }>;
 }
 
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { id } = await params;
+  const article = await getBlog(id);
+  if (!article) return { title: "Article not found", robots: { index: false, follow: false } };
+
+  const description = excerpt(article.content, 160) || siteConfig.description;
+  const path = `/blogs/${article.id}`;
+  const images = article.imageUrl ? [{ url: article.imageUrl, alt: article.title }] : undefined;
+
+  return {
+    title: article.title,
+    description,
+    keywords: article.domains,
+    alternates: { canonical: path },
+    openGraph: {
+      type: "article",
+      title: article.title,
+      description,
+      url: path,
+      publishedTime: new Date(article.createdAt).toISOString(),
+      modifiedTime: new Date(article.updatedAt ?? article.createdAt).toISOString(),
+      authors: [siteConfig.author.name],
+      tags: article.domains,
+      ...(images ? { images } : {}),
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: article.title,
+      description,
+      ...(images ? { images: images.map((i) => i.url) } : {}),
+    },
+  };
+}
+
 export default async function BlogPage({ params }: PageProps) {
   const { id } = await params;
-  let blog = null;
 
-  if (process.env.DATABASE_URL) {
-    try {
-      blog = await prisma.blog.findUnique({ where: { id } });
-    } catch (err) {
-      const reason = err instanceof Error ? err.message.split("\n")[0] : String(err);
-      console.warn("[Blog Page] Database currently unreachable; checking curated articles.", reason);
-    }
-  }
-
-  const article = blog ?? FALLBACK_BLOGS.find((fallbackBlog) => fallbackBlog.id === id);
+  // getBlog is request-cached, so this reuses the generateMetadata query.
+  const [article, { isAdmin }] = await Promise.all([getBlog(id), getViewer()]);
   if (!article) return notFound();
 
-  const user = await currentUser();
-  const isAdmin = user?.emailAddresses[0]?.emailAddress === ADMIN_EMAIL;
+  const published = new Date(article.createdAt);
   const publishedDate = new Intl.DateTimeFormat("en", {
     month: "long",
     day: "numeric",
     year: "numeric",
     timeZone: "UTC",
-  }).format(new Date(article.createdAt));
+  }).format(published);
+
+  const url = absoluteUrl(`/blogs/${article.id}`);
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BlogPosting",
+        "@id": `${url}#article`,
+        mainEntityOfPage: url,
+        headline: article.title,
+        description: excerpt(article.content, 200),
+        datePublished: published.toISOString(),
+        dateModified: new Date(article.updatedAt ?? article.createdAt).toISOString(),
+        keywords: article.domains.join(", "),
+        ...(article.imageUrl ? { image: [absoluteUrl(article.imageUrl)] } : {}),
+        author: { "@type": "Person", name: siteConfig.author.name, url: siteConfig.author.url },
+        publisher: { "@id": absoluteUrl("/#organization"), name: siteConfig.name },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: absoluteUrl("/") },
+          { "@type": "ListItem", position: 2, name: "Journal", item: absoluteUrl("/blogs") },
+          { "@type": "ListItem", position: 3, name: article.title, item: url },
+        ],
+      },
+    ],
+  };
 
   return (
     <div className="min-h-screen overflow-hidden bg-[#0b0d0e] text-[#f4f1e9]">
+      <JsonLd data={jsonLd} />
       <Navbar />
-      <main className="mx-auto max-w-7xl px-5 pb-20 pt-28 sm:px-8 sm:pt-36">
+      <main id="main-content" className="mx-auto max-w-7xl px-5 pb-20 pt-28 sm:px-8 sm:pt-36">
         <div className="mx-auto max-w-4xl">
           <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
             <Link href="/blogs" className="inline-flex items-center gap-2 text-sm text-[#aaa99f] transition hover:text-[#f4f1e9]">
@@ -77,12 +130,13 @@ export default async function BlogPage({ params }: PageProps) {
                   </span>
                 ))}
               </div>
-              <h1 className="max-w-3xl font-serif text-3xl font-normal leading-[1.14] tracking-[-0.04em] text-[#f2efe7] sm:text-5xl sm:leading-[1.12]">
+              <h1 className="max-w-3xl break-words font-serif text-3xl font-normal leading-[1.14] tracking-[-0.04em] text-[#f2efe7] sm:text-5xl sm:leading-[1.12]">
                 {article.title}
               </h1>
               <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-white/[0.09] pt-5 text-xs text-[#a6a79d]">
                 <span className="inline-flex items-center gap-2">
-                  <Calendar size={14} className="text-[#b9c3aa]" strokeWidth={1.5} /> {publishedDate}
+                  <Calendar size={14} className="text-[#b9c3aa]" strokeWidth={1.5} />{" "}
+                  <time dateTime={published.toISOString()}>{publishedDate}</time>
                 </span>
                 {article.source && (
                   <span className="inline-flex items-center gap-2">
@@ -111,20 +165,10 @@ export default async function BlogPage({ params }: PageProps) {
             </div>
           )}
 
-          <article className="prose mx-auto mt-10 max-w-3xl
-            prose-sm sm:prose-base md:prose-lg
-            prose-headings:font-serif prose-headings:font-normal prose-headings:tracking-tight prose-headings:text-[#f0eee7]
-            prose-h1:text-2xl prose-h1:sm:text-3xl
-            prose-h2:text-xl prose-h2:sm:text-2xl
-            prose-h3:text-lg prose-h3:sm:text-xl
-            prose-p:leading-8 prose-p:text-[#c4c3ba] prose-p:sm:leading-9
-            prose-li:leading-7 prose-li:text-[#c4c3ba]
-            prose-ul:my-6 prose-ol:my-6
-            prose-code:rounded-md prose-code:border prose-code:border-white/[0.12] prose-code:bg-white/[0.06] prose-code:px-1.5 prose-code:py-0.5 prose-code:text-[#d4d8c8] prose-code:before:content-none prose-code:after:content-none
-            prose-pre:overflow-x-auto prose-pre:rounded-2xl prose-pre:border prose-pre:border-white/[0.12] prose-pre:bg-[#151816]
-            prose-blockquote:border-[#a9b49b]/50 prose-blockquote:text-[#c4c3ba]
-            prose-a:text-[#c9d0be] prose-a:decoration-[#c9d0be]/30 hover:prose-a:text-white
-            prose-strong:text-[#f0eee7] prose-hr:border-white/10">
+          {/* Typography lives in globals.css (.prose-journal): the Tailwind
+              typography plugin is not installed, so `prose-*` utilities
+              would compile to nothing. */}
+          <article className="prose-journal mx-auto mt-10 max-w-3xl">
             <MarkdownRenderer content={article.content} />
           </article>
 

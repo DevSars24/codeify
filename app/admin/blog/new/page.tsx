@@ -8,7 +8,7 @@ import ReactMarkdown from "react-markdown";
 import { Loader2, Upload, Save, X, Eye, FileText, Settings, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-const ADMIN_EMAIL = "saurabhsingh100605@gmail.com";
+import { ADMIN_EMAIL } from "@/lib/config";
 
 type ViewMode = "meta" | "edit" | "preview";
 

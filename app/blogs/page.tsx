@@ -1,5 +1,4 @@
-import { currentUser } from "@clerk/nextjs/server";
-import prisma from "@/lib/prisma";
+import type { Metadata } from "next";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import {
@@ -19,27 +18,31 @@ import {
 import { Button } from "@/components/ui/button";
 import BlogSearch from "@/components/BlogSearch";
 import BlogCard from "@/components/BlogCard";
-import { FALLBACK_BLOGS, type BlogItem } from "@/lib/blogs";
+import JsonLd from "@/components/JsonLd";
+import { getViewer } from "@/lib/auth";
+import { listBlogs } from "@/lib/blogs";
+import { CONTRIBUTION_LINK } from "@/lib/config";
+import { absoluteUrl, siteConfig } from "@/lib/site";
 
-const ADMIN_EMAIL = "saurabhsingh100605@gmail.com";
-const CONTRIBUTION_EMAIL = ADMIN_EMAIL;
-const CONTRIBUTION_LINK = `mailto:${CONTRIBUTION_EMAIL}?subject=${encodeURIComponent("Story pitch — The AI Engineer's Journal")}&body=${encodeURIComponent(
-  [
-    "Hi Codeify team,",
-    "",
-    "I'd like to contribute a story.",
-    "",
-    "Topic:",
-    "What readers will learn:",
-    "Relevant stage (foundations, models, systems, or shipping):",
-    "Link to outline or draft (optional):",
-    "",
-    "Thanks!",
-  ].join("\r\n")
-)}`;
+const PAGE_TITLE = "The AI Engineer's Journal";
+const PAGE_DESCRIPTION =
+  "A practical journal for the long road into AI engineering: foundations, deep learning, transformers, RAG, evaluations, and the lessons you only get by shipping.";
 
 interface PageProps {
   searchParams: Promise<{ q?: string }>;
+}
+
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const { q } = await searchParams;
+  return {
+    title: PAGE_TITLE,
+    description: PAGE_DESCRIPTION,
+    alternates: { canonical: "/blogs" },
+    openGraph: { type: "website", title: PAGE_TITLE, description: PAGE_DESCRIPTION, url: "/blogs" },
+    twitter: { card: "summary_large_image", title: PAGE_TITLE, description: PAGE_DESCRIPTION },
+    // Search result pages are thin duplicates of the index: keep them out.
+    ...(q ? { robots: { index: false, follow: true } } : {}),
+  };
 }
 
 const JOURNEY_STAGES = [
@@ -82,55 +85,32 @@ const JOURNEY_STAGES = [
 
 export default async function BlogsPage({ searchParams }: PageProps) {
   const { q } = await searchParams;
-  const queryTerm = q || "";
+  const queryTerm = (q || "").trim();
 
-  const where = queryTerm
-    ? {
-        OR: [
-          { title: { contains: queryTerm, mode: "insensitive" as const } },
-          { source: { contains: queryTerm, mode: "insensitive" as const } },
-          { pattern: { contains: queryTerm, mode: "insensitive" as const } },
-        ],
-      }
-    : {};
+  // Independent lookups: run them together instead of back to back.
+  const [{ blogs, isLiveDb }, { isAdmin }] = await Promise.all([listBlogs(queryTerm), getViewer()]);
 
-  const searchFallbackBlogs = () =>
-    FALLBACK_BLOGS.filter(
-      (blog) =>
-        blog.title.toLowerCase().includes(queryTerm.toLowerCase()) ||
-        blog.source?.toLowerCase().includes(queryTerm.toLowerCase()) ||
-        blog.domains.some((domain) => domain.toLowerCase().includes(queryTerm.toLowerCase()))
-    );
-
-  let blogs: BlogItem[] = FALLBACK_BLOGS;
-  let isLiveDb = Boolean(process.env.DATABASE_URL);
-
-  if (!isLiveDb) {
-    console.warn("[Blogs Page] DATABASE_URL is not configured; serving curated knowledge articles.");
-    if (queryTerm) blogs = searchFallbackBlogs();
-  } else {
-    try {
-      const dbBlogs = await prisma.blog.findMany({ where, orderBy: { createdAt: "desc" } });
-      if (dbBlogs && dbBlogs.length > 0) {
-        blogs = dbBlogs;
-      } else if (queryTerm) {
-        blogs = searchFallbackBlogs();
-      }
-    } catch (err) {
-      const reason = err instanceof Error ? err.message.split("\n")[0] : String(err);
-      console.warn("[Blogs Page] Database currently unreachable; serving curated knowledge articles.", reason);
-      isLiveDb = false;
-      if (queryTerm) blogs = searchFallbackBlogs();
-    }
-  }
-
-  const user = await currentUser();
-  const isAdmin = user?.emailAddresses[0]?.emailAddress === ADMIN_EMAIL;
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Blog",
+    "@id": absoluteUrl("/blogs#blog"),
+    url: absoluteUrl("/blogs"),
+    name: PAGE_TITLE,
+    description: PAGE_DESCRIPTION,
+    publisher: { "@id": absoluteUrl("/#organization"), name: siteConfig.name },
+    blogPost: blogs.slice(0, 20).map((blog) => ({
+      "@type": "BlogPosting",
+      headline: blog.title,
+      url: absoluteUrl(`/blogs/${blog.id}`),
+      datePublished: new Date(blog.createdAt).toISOString(),
+    })),
+  };
 
   return (
     <div className="min-h-screen overflow-hidden bg-[#0b0d0e] text-[#f4f1e9]">
+      <JsonLd data={jsonLd} />
       <Navbar />
-      <main>
+      <main id="main-content">
         <section className="relative isolate overflow-hidden border-b border-white/[0.08]">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
             <div className="absolute -top-64 left-[15%] h-[34rem] w-[48rem] rounded-full bg-[#a99572]/[0.09] blur-[120px]" />
@@ -148,7 +128,7 @@ export default async function BlogsPage({ searchParams }: PageProps) {
                 <span className="h-px w-8 bg-white/20" />
                 <span className="text-white/45">Issue 01</span>
               </div>
-              <h1 className="max-w-3xl font-serif text-[3.6rem] font-normal leading-[0.99] tracking-[-0.055em] text-[#f2efe7] sm:text-7xl lg:text-[5.5rem]">
+              <h1 className="max-w-3xl font-serif text-[2.75rem] font-normal leading-[1.02] tracking-[-0.055em] text-[#f2efe7] sm:text-7xl lg:text-[5.5rem]">
                 Learning to build
                 <span className="block text-[#b8c5b2]">with intelligence.</span>
               </h1>
@@ -258,6 +238,7 @@ export default async function BlogsPage({ searchParams }: PageProps) {
                 source={blog.source}
                 createdAt={blog.createdAt}
                 featured={index === 0 && !queryTerm}
+                priority={index === 0}
               />
             ))}
             {blogs.length === 0 && (

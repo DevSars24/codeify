@@ -284,36 +284,37 @@ export default function ContestDsa() {
 
   if (loading) {
     return (
-      <div className="h-screen bg-background text-foreground flex items-center justify-center font-mono animate-pulse uppercase tracking-[0.4em]">
+      <div className="h-dvh bg-background text-foreground flex items-center justify-center px-4 text-center font-mono text-sm animate-pulse uppercase tracking-[0.25em] sm:tracking-[0.4em]">
         Syncing_Arena...
       </div>
     );
   }
 
   return (
-    <div className="h-screen bg-black text-foreground flex flex-col overflow-hidden font-sans">
+    <div className="h-dvh bg-black text-foreground flex flex-col overflow-hidden font-sans">
       {/* Top Navbar */}
-      <nav className="h-14 border-b border-white/[0.06] flex items-center justify-between px-4 md:px-6 bg-black z-[100] shrink-0">
-        <div className="flex items-center gap-3">
+      <nav className="h-14 border-b border-white/[0.06] flex items-center justify-between gap-2 px-2 sm:px-4 md:px-6 bg-black z-[100] shrink-0 pt-[env(safe-area-inset-top)] box-content">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
           <button
             onClick={() => router.back()}
-            className="p-1.5 hover:bg-muted rounded-md transition-colors"
+            className="flex h-10 w-10 shrink-0 items-center justify-center hover:bg-muted rounded-md transition-colors"
             title="Go Back"
+            aria-label="Go back"
           >
             <ChevronLeft size={18} />
           </button>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-black uppercase tracking-wider text-foreground">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-xs font-black uppercase tracking-wider text-foreground">
               {params.get("topic") || "DSA"}
             </span>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary font-mono font-semibold">
+            <span className="hidden md:inline text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary font-mono font-semibold whitespace-nowrap">
               AI Practice Arena
             </span>
           </div>
         </div>
 
-        {/* Question Stepper */}
-        <div className="flex items-center gap-1.5">
+        {/* Question Stepper (the "n / total" counter stands in for it on phones) */}
+        <div className="hidden sm:flex items-center gap-1.5">
           {questions.map((_: any, i: number) => (
             <button
               key={i}
@@ -330,23 +331,26 @@ export default function ContestDsa() {
                   : "w-4 bg-muted hover:bg-muted-foreground/30"
               }`}
               title={`Question ${i + 1}`}
+              aria-label={`Go to question ${i + 1}`}
+              aria-current={i === currentIndex ? "step" : undefined}
             />
           ))}
         </div>
 
         {/* Language Selector & Progress */}
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <select
+            aria-label="Programming language"
             value={selectedLanguage}
             onChange={(e) => setSelectedLanguage(e.target.value)}
-            className="bg-muted text-foreground text-xs font-mono px-2.5 py-1.5 rounded-md border border-border focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+            className="h-9 max-w-[8.5rem] bg-muted text-foreground text-xs font-mono px-2 rounded-md border border-border focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer sm:max-w-none sm:px-2.5"
           >
             <option value="python">Python 3</option>
             <option value="cpp">C++ (g++)</option>
             <option value="javascript">JavaScript (Node)</option>
             <option value="java">Java 17</option>
           </select>
-          <span className="text-[11px] font-bold text-muted-foreground font-mono">
+          <span className="whitespace-nowrap text-[11px] font-bold text-muted-foreground font-mono">
             {currentIndex + 1} / {questions.length}
           </span>
         </div>
@@ -387,10 +391,10 @@ export default function ContestDsa() {
       </div>
 
       {/* Main Workspace Layout */}
-      <main className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+      <main className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
         {/* Left Pane: Problem Description */}
         <div
-          className={`w-full lg:w-[38%] overflow-y-auto p-6 md:p-8 border-r border-white/[0.06] bg-black ${
+          className={`w-full min-h-0 flex-1 lg:flex-none lg:w-[38%] overflow-y-auto overscroll-contain p-4 sm:p-6 md:p-8 lg:border-r border-white/[0.06] bg-black ${
             mobileTab === "problem" ? "block" : "hidden lg:block"
           }`}
         >
@@ -403,11 +407,11 @@ export default function ContestDsa() {
             </span>
           </div>
 
-          <h1 className="text-xl md:text-2xl font-black text-foreground uppercase tracking-tight mb-4">
+          <h1 className="break-words text-xl md:text-2xl font-black text-foreground uppercase tracking-tight mb-4">
             {q?.title}
           </h1>
 
-          <div className="prose prose-sm dark:prose-invert mb-8 text-muted-foreground text-xs leading-relaxed whitespace-pre-wrap">
+          <div className="mb-8 text-muted-foreground text-[13px] sm:text-xs leading-relaxed whitespace-pre-wrap break-words">
             {q?.description}
           </div>
 
@@ -444,14 +448,14 @@ export default function ContestDsa() {
 
         {/* Right Pane: Code Editor + Split AI Console */}
         <div
-          className={`w-full lg:flex-1 flex flex-col bg-black overflow-hidden ${
+          className={`w-full min-h-0 flex-1 flex flex-col bg-black overflow-hidden ${
             mobileTab === "problem" ? "hidden lg:flex" : "flex"
           }`}
         >
           {/* Top Editor Area */}
           <div
             className={`w-full ${
-              mobileTab === "console" ? "hidden lg:block lg:h-[48%]" : "h-[50%] lg:h-[52%]"
+              mobileTab === "console" ? "hidden lg:block lg:h-[48%]" : "min-h-0 flex-1 lg:flex-none lg:h-[52%]"
             }`}
           >
             <Editor
@@ -474,13 +478,13 @@ export default function ContestDsa() {
 
           {/* Split Pane: Interactive AI Console */}
           <div
-            className={`w-full border-t border-white/[0.06] bg-black flex flex-col flex-1 overflow-hidden ${
+            className={`w-full min-h-0 border-t border-white/[0.06] bg-black flex-col flex-1 overflow-hidden ${
               mobileTab === "editor" ? "hidden lg:flex" : "flex"
             }`}
           >
             {/* Console Tabs Header */}
-            <div className="h-10 border-b border-white/[0.06] flex items-center justify-between px-3 bg-white/[0.02] shrink-0">
-              <div className="flex gap-1">
+            <div className="border-b border-white/[0.06] flex flex-col gap-2 px-3 py-2 bg-white/[0.02] shrink-0 sm:h-10 sm:flex-row sm:items-center sm:justify-between sm:py-0">
+              <div className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
                 <button
                   onClick={() => setConsoleTab("simulate")}
                   className={`px-3 py-1.5 text-xs font-semibold rounded-md flex items-center gap-1.5 transition-colors ${
@@ -516,7 +520,7 @@ export default function ContestDsa() {
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 [&>button]:min-h-9 [&>button]:flex-1 [&>button]:justify-center [&>button]:whitespace-nowrap sm:[&>button]:min-h-0 sm:[&>button]:flex-none">
                 <button
                   onClick={handleSimulate}
                   disabled={isSimulating}
@@ -547,7 +551,7 @@ export default function ContestDsa() {
             </div>
 
             {/* Console Content Body */}
-            <div className="flex-1 overflow-y-auto p-4 font-mono text-xs">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-4 font-mono text-xs">
               {/* TAB 1: SIMULATE WITH AI */}
               {consoleTab === "simulate" && (
                 <div className="space-y-3">
@@ -560,7 +564,7 @@ export default function ContestDsa() {
                       value={customInput}
                       onChange={(e) => setCustomInput(e.target.value)}
                       placeholder="Enter custom input (e.g. arr = [3,1,4,1,5])"
-                      className="w-full bg-muted/60 text-foreground px-3 py-1.5 rounded border border-border text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary"
+                      className="w-full bg-muted/60 text-foreground px-3 py-2 rounded border border-border text-base sm:text-xs sm:py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-primary"
                     />
                   </div>
 
@@ -600,7 +604,7 @@ export default function ContestDsa() {
                       </div>
 
                       {/* Explicit Output Disclaimer */}
-                      <div className="flex items-center justify-between text-[10px] text-muted-foreground px-1">
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] text-muted-foreground px-1">
                         <span className="font-semibold text-amber-500/90 flex items-center gap-1">
                           <AlertTriangle size={11} /> {simulationResult.disclaimer}
                         </span>
@@ -638,7 +642,7 @@ export default function ContestDsa() {
                           <div className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider mb-1">
                             {assessmentResult.scoreLabel}
                           </div>
-                          <div className="text-2xl font-black text-foreground flex items-center gap-2">
+                          <div className="text-2xl font-black text-foreground flex flex-wrap items-center gap-2">
                             <span>{assessmentResult.aiEstimatedScore} / 100</span>
                             <span
                               className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${
@@ -696,7 +700,7 @@ export default function ContestDsa() {
                       </div>
 
                       {/* On-Demand Mentor Explanation Button */}
-                      <div className="flex items-center justify-between pt-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                         <button
                           onClick={handleRequestMentor}
                           disabled={isExplaining}
@@ -716,7 +720,7 @@ export default function ContestDsa() {
                       </div>
 
                       {/* Explicit Assessment Disclaimer */}
-                      <div className="text-[10px] text-muted-foreground/80 px-1 pt-1 border-t border-border/30 flex justify-between">
+                      <div className="text-[10px] text-muted-foreground/80 px-1 pt-1 border-t border-border/30 flex flex-wrap justify-between gap-x-3 gap-y-1">
                         <span>{assessmentResult.disclaimer}</span>
                         <span>
                           {assessmentResult.provider} ({assessmentResult.model})
@@ -764,7 +768,7 @@ export default function ContestDsa() {
                         </p>
                       </div>
 
-                      <div className="text-[10px] text-muted-foreground pt-1 flex justify-between">
+                      <div className="text-[10px] text-muted-foreground pt-1 flex flex-wrap justify-between gap-x-3 gap-y-1">
                         <span>Reused initial assessment context</span>
                         <span>
                           {mentorResult.provider} ({mentorResult.model})
@@ -775,36 +779,38 @@ export default function ContestDsa() {
                 </div>
               )}
             </div>
+          </div>
 
-            {/* Bottom Contest Navigation Bar */}
-            <div className="h-14 border-t border-white/[0.06] px-4 flex items-center justify-between bg-black shrink-0">
-              <div className="text-[11px] text-muted-foreground hidden sm:block">
-                Auto-saved locally for this practice round
-              </div>
+          {/* Bottom Contest Navigation Bar. Sits outside the console pane so it
+              stays visible on phones whichever tab (code or console) is open. */}
+          <div className="min-h-14 border-t border-white/[0.06] px-3 sm:px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-between bg-black shrink-0">
+            <div className="text-[11px] text-muted-foreground hidden sm:block">
+              Auto-saved locally for this practice round
+            </div>
 
-              <div className="flex gap-2.5 ml-auto">
+            <div className="flex w-full gap-2.5 sm:ml-auto sm:w-auto">
+              <button
+                onClick={handleSaveAndNext}
+                className="min-h-10 flex-1 px-4 py-2 bg-muted hover:bg-muted/80 text-foreground font-bold text-xs uppercase tracking-wider rounded-md border border-border transition-all active:scale-95 cursor-pointer sm:flex-none"
+              >
+                {currentIndex === questions.length - 1 ? "Save Current" : "Save & Next"}
+              </button>
+
+              {currentIndex === questions.length - 1 && (
                 <button
-                  onClick={handleSaveAndNext}
-                  className="px-4 py-2 bg-muted hover:bg-muted/80 text-foreground font-bold text-xs uppercase tracking-wider rounded-md border border-border transition-all active:scale-95 cursor-pointer"
+                  onClick={handleFinishContest}
+                  disabled={isFinishing}
+                  className="min-h-10 flex-1 px-5 py-2 bg-primary text-primary-foreground font-black text-xs uppercase tracking-wider rounded-md flex items-center justify-center gap-1.5 hover:opacity-90 transition-all active:scale-95 cursor-pointer disabled:opacity-50 sm:flex-none"
                 >
-                  {currentIndex === questions.length - 1 ? "Save Current" : "Save & Next"}
+                  {isFinishing ? (
+                    <Loader2 size={13} className="animate-spin" />
+                  ) : (
+                    <CheckCircle2 size={13} />
+                  )}
+                  <span className="sm:hidden">Finish</span>
+                  <span className="hidden sm:inline">Finish Practice Contest</span>
                 </button>
-
-                {currentIndex === questions.length - 1 && (
-                  <button
-                    onClick={handleFinishContest}
-                    disabled={isFinishing}
-                    className="px-5 py-2 bg-primary text-primary-foreground font-black text-xs uppercase tracking-wider rounded-md flex items-center gap-1.5 hover:opacity-90 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
-                  >
-                    {isFinishing ? (
-                      <Loader2 size={13} className="animate-spin" />
-                    ) : (
-                      <CheckCircle2 size={13} />
-                    )}
-                    Finish Practice Contest
-                  </button>
-                )}
-              </div>
+              )}
             </div>
           </div>
         </div>

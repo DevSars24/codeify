@@ -2,24 +2,23 @@ import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { SimulateRequestSchema } from "@/lib/ai/types";
 import { simulateCodeWithAI } from "@/lib/ai/service";
+import { errorMessage, errorStatus, jsonError, parseBody } from "@/lib/api";
+import { enforceRateLimit } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
+
+const DISCLAIMER = "Predicted output — code was not executed.";
 
 export async function POST(req: Request) {
   try {
     const { userId } = await auth();
-    const rawBody = await req.json();
+    const { limited, headers } = enforceRateLimit(req, "ai", userId);
+    if (limited) return limited;
 
-    const validation = SimulateRequestSchema.safeParse(rawBody);
-    if (!validation.success) {
-      return NextResponse.json(
-        { error: "Validation Error", details: validation.error.flatten().fieldErrors },
-        { status: 400 }
-      );
-    }
+    const { data, error } = await parseBody(req, SimulateRequestSchema);
+    if (error) return error;
 
-    const { code, language, input, problemId, problemTitle } = validation.data;
-
+    const { code, language, input, problemTitle } = data;
     const result = await simulateCodeWithAI({
       userId: userId || "anonymous",
       code,
@@ -27,16 +26,11 @@ export async function POST(req: Request) {
       input,
       problemTitle,
     });
-
-    return NextResponse.json(result);
-  } catch (err: any) {
+    return NextResponse.json(result, { headers });
+  } catch (err) {
     console.error("[DSA Simulate API Error]", err);
-    return NextResponse.json(
-      {
-        error: err.message || "Failed to simulate code with AI.",
-        disclaimer: "Predicted output — code was not executed.",
-      },
-      { status: err.status || 500 }
-    );
+    return jsonError(errorMessage(err, "Failed to simulate code with AI."), errorStatus(err), {
+      disclaimer: DISCLAIMER,
+    });
   }
 }

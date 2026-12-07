@@ -1,64 +1,20 @@
-import Navbar from "@/components/Navbar";
+import type { Metadata } from "next";
 import { Trophy } from "lucide-react";
-import prisma from "@/lib/prisma";
-import { clerkClient } from "@clerk/nextjs/server";
-import LeaderboardList, { LeaderboardEntry } from "@/components/LeaderboardList";
+import Navbar from "@/components/Navbar";
+import LeaderboardList from "@/components/LeaderboardList";
+import { getLeaderboard, type LeaderboardEntry } from "@/lib/leaderboard";
 
-export const revalidate = 60;
 export const dynamic = "force-dynamic";
 
-function getRatingTier(xp: number): { tier: string; color: string } {
-  if (xp >= 2000) return { tier: "Grandmaster", color: "var(--foreground)" };
-  if (xp >= 1500) return { tier: "Master", color: "var(--foreground)" };
-  if (xp >= 1000) return { tier: "Expert", color: "var(--foreground)" };
-  if (xp >= 500) return { tier: "Candidate", color: "var(--muted-foreground)" };
-  if (xp >= 200) return { tier: "Specialist", color: "var(--muted-foreground)" };
-  if (xp >= 50) return { tier: "Knight", color: "var(--muted-foreground)" };
-  return { tier: "Novice", color: "var(--muted-foreground)" };
-}
+export const metadata: Metadata = {
+  title: "Leaderboard",
+  description: "Top developers ranked by practice XP earned from AI-assessed DSA challenges.",
+};
 
 export default async function LeaderboardPage() {
   let leaderboard: LeaderboardEntry[] = [];
-
   try {
-    const leaderboardData = await prisma.contestAttempt.groupBy({
-      by: ["userId"],
-      _sum: { correct: true },
-      _count: { id: true },
-      orderBy: { _sum: { correct: "desc" } },
-      take: 10,
-    });
-
-    const clerk = await clerkClient();
-    const userIds = leaderboardData.map((d) => d.userId);
-    const userMap = new Map<string, { firstName?: string | null; username?: string | null; imageUrl?: string }>();
-
-    if (userIds.length > 0) {
-      try {
-        const response = await clerk.users.getUserList({ userId: userIds });
-        const users = Array.isArray(response) ? response : response?.data || [];
-        users.forEach((u) => userMap.set(u.id, u));
-      } catch (e) {
-        console.error("Clerk batch fetch error:", e);
-      }
-    }
-
-    leaderboard = leaderboardData.map((entry, index) => {
-      const totalCorrect = entry._sum.correct || 0;
-      const xp = totalCorrect * 10;
-      const { tier, color } = getRatingTier(xp);
-      const user = userMap.get(entry.userId);
-      return {
-        rank: index + 1,
-        userId: entry.userId,
-        userName: user ? user.firstName || user.username || "Anonymous" : "Unknown User",
-        userImage: user?.imageUrl ?? null,
-        xp,
-        contestCount: entry._count.id,
-        tier,
-        tierColor: color,
-      };
-    });
+    leaderboard = await getLeaderboard();
   } catch (error) {
     console.error("Failed to query leaderboard:", error);
   }
