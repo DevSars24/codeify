@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { ClerkProvider } from "@clerk/nextjs";
 import { Inter } from "next/font/google";
+import AmbientBackground from "@/components/AmbientBackground";
 import JsonLd from "@/components/JsonLd";
 import { absoluteUrl, siteConfig } from "@/lib/site";
 import "./globals.css";
@@ -93,14 +94,17 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <ClerkProvider>
       <html lang="en" data-theme="dark" suppressHydrationWarning>
-        <body className={`${inter.className} ${inter.variable} min-h-dvh bg-background text-foreground antialiased`}>
+        <body
+          className={`${inter.className} ${inter.variable} min-h-dvh bg-black text-foreground antialiased relative selection:bg-emerald-500/20 selection:text-emerald-300`}
+        >
           <a
             href="#main-content"
             className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground"
           >
             Skip to content
           </a>
-          {children}
+          <AmbientBackground />
+          <div className="relative z-1 flex flex-col min-h-dvh">{children}</div>
           <JsonLd data={siteJsonLd} />
         </body>
       </html>

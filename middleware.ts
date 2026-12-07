@@ -6,6 +6,11 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
  */
 const isPublicRoute = createRouteMatcher([
   "/",
+  // The playground is open to visitors ("Instant Playground Mode")...
+  "/home(.*)",
+  // ...so the AI endpoint it calls must be too. Anonymous callers are
+  // rate limited per IP inside the handler.
+  "/api/gemini",
   "/sign-in(.*)",
   "/sign-up(.*)",
   "/blogs(.*)",

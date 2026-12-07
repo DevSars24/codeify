@@ -21,7 +21,7 @@ export default function DevPracticePlatform() {
   return (
     <>
       <Navbar />
-      <div className="min-h-screen bg-background text-foreground">
+      <div className="min-h-screen bg-transparent text-foreground">
         <main className="max-w-6xl mx-auto pt-28 pb-20 px-4 md:px-6">
           <div className="mb-12 max-w-2xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.045] px-3.5 py-1.5 text-xs font-medium text-muted-foreground mb-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl">

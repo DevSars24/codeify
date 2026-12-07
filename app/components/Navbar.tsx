@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { Menu, X, Command, LogOut } from "lucide-react";
 import { useCallback, useState, useEffect, useRef } from "react";
-import ThemeToggle from "@/components/ThemeToggle";
 import { SignedIn, SignedOut, SignOutButton, UserButton, useUser } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
 
 const PUBLIC_LINKS = [
   { label: "Features", href: "/#features" },
-  { label: "Playground", href: "/home" },
+  { label: "11-Lang Playground", href: "/home" },
+  { label: "Pricing", href: "/#pricing" },
+  { label: "Developer", href: "/#developer" },
   { label: "Blogs", href: "/blogs" },
   { label: "Leaderboard", href: "/leaderboard" },
 ];
@@ -25,11 +26,6 @@ const PROTECTED_LINKS = [
 ];
 
 const MOBILE_MENU_ID = "mobile-nav-menu";
-
-function isActive(pathname: string, href: string): boolean {
-  if (href.includes("#")) return false; // in-page anchors are never "current page"
-  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
-}
 
 export default function Navbar() {
   const { isSignedIn } = useUser();
@@ -49,7 +45,6 @@ export default function Navbar() {
   );
   const [scrolled, setScrolled] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
-  const links = isSignedIn ? PROTECTED_LINKS : PUBLIC_LINKS;
 
   useEffect(() => {
     // Only touch state when the threshold is crossed, not on every scroll event.
@@ -71,8 +66,8 @@ export default function Navbar() {
         toggleRef.current?.focus();
       }
     };
-    // If the viewport grows past the mobile breakpoint, the menu is hidden by
-    // CSS; make sure state agrees so it does not reappear on resize back.
+    // Past the mobile breakpoint the menu is hidden by CSS; keep state in
+    // step so it does not reappear when the window is narrowed again.
     const desktop = window.matchMedia("(min-width: 1024px)");
     const onBreakpoint = (e: MediaQueryListEvent) => {
       if (e.matches) setIsOpen(false);
@@ -87,69 +82,79 @@ export default function Navbar() {
   }, [isOpen, setIsOpen]);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6">
-      <div className="mx-auto max-w-7xl">
+    <header className="fixed inset-x-0 top-0 z-50 pb-3 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 transition-all">
+      <div className="mx-auto max-w-6xl">
         <div
-          className={`flex h-13 items-center justify-between gap-2 rounded-2xl border px-3 transition-all duration-300 sm:px-5 ${
+          className={`flex items-center justify-between gap-2 h-13 px-3 sm:px-5 rounded-2xl border transition-all duration-300 ${
             scrolled
-              ? "border-white/[0.16] bg-[#171a18]/80 shadow-xl shadow-black/35"
-              : "border-white/[0.12] bg-[#171a18]/65 shadow-lg shadow-black/25"
+              ? "border-white/[0.14] bg-black/75 shadow-2xl shadow-black/90"
+              : "border-white/[0.09] bg-black/55 shadow-xl shadow-black/60"
           }`}
           style={{
-            backdropFilter: "blur(24px) saturate(145%)",
-            WebkitBackdropFilter: "blur(24px) saturate(145%)",
-            boxShadow: "inset 0 1px 0 0 rgba(255, 255, 255, 0.12), 0 16px 36px -10px rgba(0, 0, 0, 0.42)",
+            backdropFilter: "blur(24px) saturate(190%)",
+            WebkitBackdropFilter: "blur(24px) saturate(190%)",
+            boxShadow: "inset 0 1px 0 0 rgba(255, 255, 255, 0.15), 0 16px 36px -10px rgba(0, 0, 0, 0.9)",
           }}
         >
-          {/* Brand */}
-          <Link href="/" aria-label="CodeSaarthi home" className="group flex shrink-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.15] bg-white/[0.055] text-[#c9d0be] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-md transition-all duration-300 group-hover:border-white/[0.25] group-hover:bg-white/[0.1]">
-              <Command size={14} className="transition-transform group-hover:scale-105" aria-hidden="true" />
+          {/* Brand Logo */}
+          <Link href="/" aria-label="CodeSaarthi home" className="flex shrink-0 items-center gap-2.5 group">
+            <div className="w-7 h-7 rounded-lg border border-white/[0.1] bg-white/[0.04] backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:border-white/[0.2]">
+              <Command size={14} className="text-[#EDEAE3]" />
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="text-sm font-semibold tracking-tight text-foreground">CodeSaarthi</span>
-              <span className="hidden rounded border border-white/[0.08] bg-white/[0.04] px-1.5 font-mono text-[9px] text-muted-foreground sm:inline-flex">
+              <span className="text-sm font-semibold tracking-tight text-[#EDEAE3]">
+                CodeSaarthi
+              </span>
+              <span className="hidden sm:inline-flex text-[9px] px-1.5 py-0.2 rounded bg-white/[0.04] border border-white/[0.08] text-[#7C786F]">
                 v2
               </span>
             </div>
           </Link>
 
-          {/* Desktop links. Seven signed-in links only fit from `lg` up, so
+          {/* Desktop Navigation Links (Clean sans, secondary color #7C786F).
+              Six or seven links plus the actions only fit from `lg` up, so
               tablets get the menu button instead of an overflowing row. */}
-          <nav aria-label="Primary" className="hidden min-w-0 items-center gap-0.5 lg:flex xl:gap-1">
-            {links.map(({ label, href }) => {
-              const active = isActive(pathname, href);
-              return (
+          <nav aria-label="Primary" className="hidden lg:flex min-w-0 items-center gap-0.5 xl:gap-1">
+            {!isSignedIn ? (
+              PUBLIC_LINKS.map(({ label, href }) => (
                 <Link
                   key={label}
                   href={href}
-                  aria-current={active ? "page" : undefined}
-                  className={`whitespace-nowrap rounded-full px-2.5 py-2 text-xs font-medium transition-all duration-200 xl:px-3 ${
-                    active
-                      ? "border border-white/[0.12] bg-white/[0.075] text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.09)]"
-                      : "border border-transparent text-muted-foreground hover:bg-white/[0.05] hover:text-foreground"
-                  }`}
+                  className="whitespace-nowrap px-2.5 xl:px-3 py-1.5 text-xs font-normal text-[#7C786F] hover:text-[#EDEAE3] rounded-lg hover:bg-white/[0.04] transition-colors"
                 >
                   {label}
                 </Link>
-              );
-            })}
+              ))
+            ) : (
+              PROTECTED_LINKS.map(({ label, href }) => (
+                <Link
+                  key={label}
+                  href={href}
+                  className="whitespace-nowrap px-2.5 xl:px-3 py-1.5 text-xs font-normal text-[#7C786F] hover:text-[#EDEAE3] rounded-lg hover:bg-white/[0.04] transition-colors"
+                >
+                  {label}
+                </Link>
+              ))
+            )}
           </nav>
 
-          {/* Desktop actions */}
-          <div className="hidden shrink-0 items-center gap-2.5 lg:flex">
-            <ThemeToggle />
+          {/* Right Action Buttons */}
+          <div className="hidden lg:flex shrink-0 items-center gap-2.5">
+            <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] text-[#7C786F] bg-white/[0.03] border border-white/[0.08]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#E8A33D]" />
+              Beta Free
+            </span>
 
             <SignedOut>
               <Link
                 href="/sign-in"
-                className="rounded-full px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                className="px-3 py-1.5 text-xs font-normal text-[#7C786F] hover:text-[#EDEAE3] transition-colors"
               >
                 Sign in
               </Link>
               <Link
                 href="/sign-up"
-                className="inline-flex h-9 items-center justify-center rounded-full border border-white/[0.14] bg-white/[0.08] px-4 text-xs font-semibold text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-md transition-all hover:bg-white/[0.13]"
+                className="btn-primary h-8 px-3.5 text-xs font-semibold cursor-pointer"
               >
                 Get started
               </Link>
@@ -158,17 +163,16 @@ export default function Navbar() {
             <SignedIn>
               <Link
                 href="/welcome"
-                className="inline-flex h-9 items-center justify-center rounded-full border border-white/[0.14] bg-white/[0.07] px-4 text-xs font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] backdrop-blur-md transition-all duration-200 hover:bg-white/[0.12]"
+                className="btn-secondary h-8 px-3 text-xs font-medium cursor-pointer"
               >
                 Dashboard
               </Link>
               <SignOutButton>
                 <button
-                  type="button"
-                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 text-xs font-medium text-muted-foreground backdrop-blur-md transition-all duration-200 hover:bg-white/[0.08] hover:text-foreground"
+                  className="h-8 inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-2.5 text-xs font-normal text-[#7C786F] hover:text-[#EDEAE3] hover:bg-white/[0.08] backdrop-blur-md transition-all duration-200 cursor-pointer"
                   title="Sign out"
                 >
-                  <LogOut size={12} aria-hidden="true" />
+                  <LogOut size={12} />
                   <span>Exit</span>
                 </button>
               </SignOutButton>
@@ -176,83 +180,76 @@ export default function Navbar() {
             </SignedIn>
           </div>
 
-          {/* Mobile / tablet controls */}
-          <div className="flex items-center gap-2 lg:hidden">
-            <ThemeToggle />
+          {/* Mobile Menu Button */}
+          <div className="flex lg:hidden items-center gap-2">
             <button
               ref={toggleRef}
               type="button"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.05] text-muted-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-md transition-colors hover:text-foreground"
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-[#7C786F] hover:text-[#EDEAE3] backdrop-blur-md transition-colors"
               onClick={() => setIsOpen((v) => !v)}
               aria-label={isOpen ? "Close menu" : "Open menu"}
               aria-expanded={isOpen}
               aria-controls={MOBILE_MENU_ID}
             >
-              {isOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+              {isOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
           </div>
         </div>
 
-        {/* Mobile menu. Height is capped to the viewport and scrolls, so every
-            link stays reachable on short screens and in landscape. */}
+        {/* Mobile Dropdown Menu (Touch friendly & responsive) */}
         {isOpen && (
           <div
             id={MOBILE_MENU_ID}
-            className="mt-2 flex max-h-[calc(100dvh-6rem)] flex-col gap-1 overflow-y-auto overscroll-contain rounded-2xl border border-white/[0.14] bg-[#171a18]/95 p-3 shadow-[0_24px_70px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.1)] backdrop-blur-2xl lg:hidden"
+            className="lg:hidden mt-2 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-2xl border border-white/[0.1] bg-black/95 backdrop-blur-2xl p-3 flex flex-col gap-1 shadow-2xl shadow-black/80"
           >
-            <nav aria-label="Mobile" className="flex flex-col gap-1">
-              {links.map(({ label, href }) => {
-                const active = isActive(pathname, href);
-                return (
+            {!isSignedIn
+              ? PUBLIC_LINKS.map(({ label, href }) => (
                   <Link
                     key={label}
                     href={href}
                     onClick={() => setIsOpen(false)}
-                    aria-current={active ? "page" : undefined}
-                    className={`flex min-h-11 items-center rounded-xl px-3 text-sm transition-colors ${
-                      active
-                        ? "bg-white/[0.08] text-foreground"
-                        : "text-muted-foreground hover:bg-white/[0.05] hover:text-foreground"
-                    }`}
+                    className="flex min-h-11 items-center px-3 text-sm text-[#7C786F] hover:text-[#EDEAE3] rounded-lg hover:bg-white/[0.04] transition-colors"
                   >
                     {label}
                   </Link>
-                );
-              })}
-            </nav>
+                ))
+              : null}
 
-            <div className="mt-1 flex items-center justify-between gap-3 border-t border-white/[0.09] pt-3">
+            <SignedIn>
+              {PROTECTED_LINKS.map(({ label, href }) => (
+                <Link
+                  key={label}
+                  href={href}
+                  onClick={() => setIsOpen(false)}
+                  className="flex min-h-11 items-center px-3 text-sm text-[#7C786F] hover:text-[#EDEAE3] rounded-lg hover:bg-white/[0.04] transition-colors"
+                >
+                  {label}
+                </Link>
+              ))}
+            </SignedIn>
+
+            <div className="pt-3 mt-1 border-t border-white/[0.08] flex items-center justify-between">
               <SignedOut>
                 <Link
                   href="/sign-in"
                   onClick={() => setIsOpen(false)}
-                  className="flex min-h-11 flex-1 items-center justify-center rounded-full border border-white/[0.12] px-3 text-sm text-muted-foreground transition hover:text-foreground"
+                  className="flex min-h-11 items-center px-3 text-sm text-[#7C786F] hover:text-[#EDEAE3]"
                 >
                   Sign in
                 </Link>
                 <Link
                   href="/sign-up"
                   onClick={() => setIsOpen(false)}
-                  className="flex min-h-11 flex-1 items-center justify-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
+                  className="btn-primary h-10 px-5 text-sm font-semibold inline-flex items-center"
                 >
                   Get started
                 </Link>
               </SignedOut>
 
               <SignedIn>
-                <Link
-                  href="/welcome"
-                  onClick={() => setIsOpen(false)}
-                  className="flex min-h-11 flex-1 items-center justify-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
-                >
-                  Dashboard
-                </Link>
                 <SignOutButton>
-                  <button
-                    type="button"
-                    className="flex min-h-11 items-center gap-1.5 px-2 text-sm text-muted-foreground hover:text-foreground"
-                  >
-                    <LogOut size={14} aria-hidden="true" />
+                  <button type="button" className="min-h-11 px-3 text-sm text-[#7C786F] hover:text-[#EDEAE3] flex items-center gap-1.5">
+                    <LogOut size={13} />
                     <span>Sign out</span>
                   </button>
                 </SignOutButton>

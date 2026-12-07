@@ -22,7 +22,7 @@ export const siteConfig = {
     "Practice data structures and algorithms, build real projects, and get instant AI code review in 11 languages. A calm, browser-based workspace for getting better at code.",
   url: resolveSiteUrl(),
   locale: "en_US",
-  themeColor: "#0b0d0e",
+  themeColor: "#000000",
   keywords: [
     "CodeSaarthi",
     "AI code review",
@@ -49,7 +49,7 @@ export function absoluteUrl(path = "/"): string {
 }
 
 /** Routes worth indexing. Everything else sits behind sign-in. */
-export const PUBLIC_ROUTES = ["/", "/blogs"] as const;
+export const PUBLIC_ROUTES = ["/", "/home", "/blogs"] as const;
 
 /** Paths crawlers should stay out of (auth-gated or non-content). */
 export const DISALLOWED_PATHS = [
@@ -58,7 +58,6 @@ export const DISALLOWED_PATHS = [
   "/sign-in",
   "/sign-up",
   "/welcome",
-  "/home",
   "/dsa",
   "/dev",
   "/contestdsa",
